@@ -5,9 +5,10 @@
 // enseña el hexágono, no un bbox que abarque la Guayana) y hereda el color de
 // clase del choropleth.
 import type { LoadedMap } from './geo';
-import { countryClusters } from './flags';
+import { countryClusters, mainCluster } from './flags';
 import { formatCompact, formatValue, yearLabel, type Metric, type StatsFile } from './stats';
 import type { Choropleth } from './choropleth';
+import { enableRovingList, setStop } from './roving';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 // El lado mayor de la silueta más grande es --cmp-side (style.css: 110 px, menos en
@@ -32,9 +33,8 @@ export function renderCompare(
     ...rows.flatMap(([iso, value]) => {
       const c = map.countries.get(iso);
       if (!c) return [];
-      const clusters = countryClusters(map.svg, c);
-      if (!clusters.length) return [];
-      const main = clusters.reduce((a, b) => (b.box.w * b.box.h > a.box.w * a.box.h ? b : a));
+      const main = mainCluster(countryClusters(map.svg, c));
+      if (!main) return [];
 
       const frac = Math.max(MIN_FRAC, Math.sqrt(value / vmax));
       const dim = Math.max(main.box.w, main.box.h);
@@ -65,7 +65,8 @@ export function renderCompare(
       val.textContent = formatCompact(metric, value);
       caption.append(name, val);
       fig.append(svg, caption);
-      fig.tabIndex = 0;
+      fig.tabIndex = -1; // una sola parada de tabulación para toda la tira (roving)
+      fig.setAttribute('role', 'button');
       fig.addEventListener('click', () => onSelect(iso));
       fig.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -75,6 +76,9 @@ export function renderCompare(
       return [fig];
     }),
   );
+
+  enableRovingList(strip, 'ArrowLeft', 'ArrowRight');
+  setStop(strip, strip.firstElementChild);
 
   // La rueda desplaza la tira en horizontal (no hay scroll vertical que hacer).
   if (!strip.dataset.wheel) {
@@ -97,6 +101,8 @@ export function highlightCompare(strip: HTMLElement, iso: string): void {
   const fig = strip.querySelector(`[data-iso="${iso}"]`);
   if (fig) {
     fig.classList.add('active');
-    fig.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+    setStop(strip, fig);
+    const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    fig.scrollIntoView({ inline: 'center', block: 'nearest', behavior });
   }
 }

@@ -9,29 +9,47 @@ export interface MenuItem {
 
 let openMenu: HTMLElement | null = null;
 let onKey: ((e: KeyboardEvent) => void) | null = null;
+let opener: HTMLElement | SVGElement | null = null;
 
-function closeMenu(): void {
+function closeMenu(restoreFocus = false): void {
   openMenu?.remove();
   openMenu = null;
   if (onKey) {
     document.removeEventListener('keydown', onKey);
     onKey = null;
   }
+  // Devolver el foco a quien abrió el menú al cerrarlo con Esc o Tab y al elegir un
+  // ítem (si no, cae en <body> y el teclado vuelve al principio del documento). Al
+  // cerrar con un clic fuera no: el foco lo gana el elemento pulsado.
+  if (restoreFocus) opener?.focus();
+  opener = null;
 }
 
-export function showContextMenu(x: number, y: number, items: MenuItem[]): void {
+/** `origin`: elemento al que vuelve el foco al cerrar (por defecto, el enfocado al abrir). */
+export function showContextMenu(
+  x: number,
+  y: number,
+  items: MenuItem[],
+  origin?: HTMLElement | SVGElement,
+): void {
   closeMenu();
+  opener = origin ?? (document.activeElement as HTMLElement | null);
   const menu = document.createElement('div');
   menu.className = 'ctx-menu';
+  menu.setAttribute('role', 'menu');
+  const buttons: HTMLButtonElement[] = [];
   for (const item of items) {
     const btn = document.createElement('button');
     btn.type = 'button';
+    btn.setAttribute('role', 'menuitem');
+    btn.tabIndex = -1; // la navegación va por flechas, no por Tab
     btn.textContent = item.label;
     btn.addEventListener('click', () => {
-      closeMenu();
+      closeMenu(true);
       item.run();
     });
     menu.appendChild(btn);
+    buttons.push(btn);
   }
   document.body.appendChild(menu);
   openMenu = menu;
@@ -44,18 +62,52 @@ export function showContextMenu(x: number, y: number, items: MenuItem[]): void {
   menu.style.left = `${Math.max(pad, left)}px`;
   menu.style.top = `${Math.max(pad, top)}px`;
 
+  // Foco al primer ítem: el menú es operable por teclado desde que se abre.
+  buttons[0]?.focus();
+  const focusItem = (i: number) => buttons[(i + buttons.length) % buttons.length]?.focus();
+
   // Cerrar al interactuar fuera. pointerdown (captura) cubre clic y arrastre;
   // el menú vive un tick para que su propio clic no lo cierre antes de tiempo.
+  // Se compara con el menú abierto AHORA, no con este: si se abrió otro antes de
+  // que este listener se consumiera, pulsar dentro del nuevo no debe cerrarlo.
   const onAway = (e: Event) => {
-    if (!menu.contains(e.target as Node)) closeMenu();
+    if (!openMenu?.contains(e.target as Node)) closeMenu();
   };
   const handleKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') closeMenu();
+    const idx = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    switch (e.key) {
+      case 'Escape':
+        e.preventDefault();
+        closeMenu(true);
+        break;
+      case 'ArrowDown':
+        e.preventDefault();
+        focusItem(idx + 1);
+        break;
+      case 'ArrowUp':
+        e.preventDefault();
+        focusItem(idx - 1);
+        break;
+      case 'Home':
+        e.preventDefault();
+        focusItem(0);
+        break;
+      case 'End':
+        e.preventDefault();
+        focusItem(buttons.length - 1);
+        break;
+      case 'Tab':
+        // Salir del menú lo cierra. El foco vuelve antes a quien lo abrió y el Tab
+        // (sin preventDefault) sigue desde ahí, no desde el principio del documento.
+        closeMenu(true);
+        break;
+    }
   };
   onKey = handleKey;
   setTimeout(() => {
+    if (openMenu !== menu) return; // cerrado o sustituido en este mismo tick
     document.addEventListener('pointerdown', onAway, { capture: true, once: true });
-    window.addEventListener('scroll', closeMenu, { once: true, capture: true });
+    window.addEventListener('scroll', () => closeMenu(), { once: true, capture: true });
     document.addEventListener('keydown', handleKey);
   });
 }

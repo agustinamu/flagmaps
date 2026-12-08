@@ -22,6 +22,15 @@ function printClone(svg: SVGSVGElement): SVGSVGElement {
   // depende del tamaño de render y haría fronteras imprevisibles al rasterizar.
   for (const el of clone.querySelectorAll('[vector-effect]')) el.removeAttribute('vector-effect');
 
+  // Fuera lo que solo sirve a la página interactiva (role, tabindex, aria-*).
+  for (const el of [clone, ...clone.querySelectorAll('[role], [tabindex]')]) {
+    for (const name of el.getAttributeNames()) {
+      if (name === 'role' || name === 'tabindex' || name.startsWith('aria-')) {
+        el.removeAttribute(name);
+      }
+    }
+  }
+
   // El CSS de la página no viaja con el SVG: fijar estilos como atributos.
   const dataMode = svg.classList.contains('data-mode');
   for (const el of clone.querySelectorAll<SVGGraphicsElement>('.country, .land')) {
@@ -52,7 +61,10 @@ function download(blob: Blob, filename: string): void {
   a.href = URL.createObjectURL(blob);
   a.download = filename;
   a.click();
-  URL.revokeObjectURL(a.href);
+  // Revocar en el tick siguiente: en Firefox, revocar justo tras click() puede
+  // cancelar la descarga antes de que arranque.
+  const href = a.href;
+  setTimeout(() => URL.revokeObjectURL(href));
 }
 
 function serialize(svg: SVGSVGElement): string {

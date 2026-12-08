@@ -161,6 +161,13 @@ export function countryClusters(svg: SVGSVGElement, c: CountryEl): Cluster[] {
   return clusters;
 }
 
+// Clúster principal del país = el de mayor área de bbox (Francia → el hexágono,
+// no la Guayana). Devuelve undefined si no hay clústeres.
+export function mainCluster(clusters: Cluster[]): Cluster | undefined {
+  if (!clusters.length) return undefined;
+  return clusters.reduce((a, b) => (b.box.w * b.box.h > a.box.w * a.box.h ? b : a));
+}
+
 export async function applyFlag(svg: SVGSVGElement, c: CountryEl): Promise<void> {
   const asset = await flagAsset(c.iso);
   const defs = flagDefs(svg);
@@ -220,6 +227,14 @@ export async function applyFlag(svg: SVGSVGElement, c: CountryEl): Promise<void>
   });
 
   c.el.classList.add('has-flag');
+  syncPressed(svg, c);
+}
+
+// aria-pressed dice si el país tiene bandera, y solo tiene sentido donde
+// activarlo la alterna: en modo datos (Enter resalta, no alterna) se retira.
+export function syncPressed(svg: SVGSVGElement, c: CountryEl): void {
+  if (svg.classList.contains('data-mode')) c.el.removeAttribute('aria-pressed');
+  else c.el.setAttribute('aria-pressed', String(c.el.classList.contains('has-flag')));
 }
 
 export function removeFlag(svg: SVGSVGElement, c: CountryEl): void {
@@ -229,4 +244,5 @@ export function removeFlag(svg: SVGSVGElement, c: CountryEl): void {
     .forEach((el) => el.remove());
   for (const piece of c.pieces) piece.style.fill = '';
   c.el.classList.remove('has-flag');
+  syncPressed(svg, c);
 }

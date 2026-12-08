@@ -2,6 +2,7 @@
 import type { LoadedMap } from './geo';
 import { formatValue, type Metric } from './stats';
 import type { Choropleth } from './choropleth';
+import { enableRovingList, setStop } from './roving';
 
 export function renderRanking(
   list: HTMLElement,
@@ -28,7 +29,8 @@ export function renderRanking(
       value.className = 'vl';
       value.textContent = formatValue(metric, r.value);
       li.append(rank, name, value);
-      li.tabIndex = 0;
+      li.tabIndex = -1; // una sola parada de tabulación para las 236 filas (roving)
+      li.setAttribute('role', 'button');
       li.addEventListener('click', () => onSelect(r.iso));
       li.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -38,6 +40,8 @@ export function renderRanking(
       return li;
     }),
   );
+  enableRovingList(list, 'ArrowUp', 'ArrowDown');
+  setStop(list, list.firstElementChild);
 }
 
 /** Resalta un país en la lista y lo hace visible (clic en el mapa). */
@@ -46,6 +50,8 @@ export function highlightRanking(list: HTMLElement, iso: string): void {
   const row = list.querySelector(`[data-iso="${iso}"]`);
   if (row) {
     row.classList.add('active');
-    row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    setStop(list, row); // Tab desde el mapa cae en la fila resaltada
+    const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    row.scrollIntoView({ block: 'center', behavior });
   }
 }
