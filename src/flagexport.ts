@@ -19,7 +19,7 @@ function withIntrinsicSize(svgText: string, w: number, h: number): string {
   return svgText.replace(/<svg\b/, `<svg width="${w}" height="${h}"`);
 }
 
-export async function copyFlagPng(iso: string): Promise<void> {
+async function flagToPngBlob(iso: string): Promise<Blob> {
   const text = await fetchFlagText(iso);
   const { w, h } = parseSize(text); // h=100, w=proporción·100
   const url = URL.createObjectURL(
@@ -40,10 +40,17 @@ export async function copyFlagPng(iso: string): Promise<void> {
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/png'));
     if (!blob) throw new Error('No se pudo generar el PNG');
-    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    return blob;
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+export async function copyFlagPng(iso: string): Promise<void> {
+  // Safari y Firefox exigen que el ClipboardItem se construya dentro del gesto
+  // del usuario y recibiendo la PROMESA del blob, no el blob ya resuelto tras un
+  // fetch async (para entonces el gesto ha caducado y clipboard.write falla).
+  await navigator.clipboard.write([new ClipboardItem({ 'image/png': flagToPngBlob(iso) })]);
 }
 
 export async function downloadFlagSvg(iso: string, name: string): Promise<void> {
@@ -56,5 +63,8 @@ export async function downloadFlagSvg(iso: string, name: string): Promise<void> 
   a.href = URL.createObjectURL(new Blob([text], { type: 'image/svg+xml' }));
   a.download = `${slug || iso}.svg`;
   a.click();
-  URL.revokeObjectURL(a.href);
+  // Revocar en el tick siguiente: en Firefox, revocar justo tras click() puede
+  // cancelar la descarga antes de que arranque.
+  const href = a.href;
+  setTimeout(() => URL.revokeObjectURL(href));
 }

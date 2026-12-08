@@ -14,7 +14,8 @@ mkdirSync(flagsDir, { recursive: true });
 const isos = new Set();
 for (const f of readdirSync(dataDir).filter((f) => f.endsWith('.json'))) {
   const topo = JSON.parse(readFileSync(path.join(dataDir, f), 'utf8'));
-  for (const geom of topo.objects.countries.geometries) {
+  // stats.json vive en la misma carpeta y no es un TopoJSON.
+  for (const geom of topo.objects?.countries?.geometries ?? []) {
     if (geom.properties?.iso) isos.add(geom.properties.iso);
   }
 }

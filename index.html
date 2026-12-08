@@ -4,15 +4,33 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Ekain · Atlas de Banderas</title>
+    <meta
+      name="description"
+      content="Atlas interactivo: pinta cada país con su bandera, compara superficie, población y densidad en mapas coropléticos y exporta el mapa en SVG o PNG para imprimir."
+    />
+    <link rel="canonical" href="https://ekain.amutxastegi.com/flagmaps/" />
+    <meta name="theme-color" content="#1e2925" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://ekain.amutxastegi.com/flagmaps/" />
+    <meta property="og:title" content="Ekain · Atlas de Banderas" />
+    <meta
+      property="og:description"
+      content="Pinta cada país con su bandera, compara superficie, población y densidad, y exporta el mapa en SVG o PNG."
+    />
+    <meta property="og:site_name" content="Ekain" />
+    <meta property="og:image" content="https://ekain.amutxastegi.com/flagmaps/og.jpg" />
+    <meta
+      property="og:image:alt"
+      content="Mapamundi sobre fondo verde pizarra con varios países rellenos con su bandera."
+    />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="es_ES" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link
       rel="icon"
       href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌍</text></svg>"
-    />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&amp;family=Instrument+Serif:ital@1&amp;display=swap"
-      rel="stylesheet"
     />
     <link rel="preload" href="data/world.json" as="fetch" crossorigin />
   </head>
@@ -23,8 +41,8 @@
         <span class="sub">— natural earth · d3 —</span>
       </div>
       <div class="controls" id="controls">
-        <select id="map-select" title="Mapa"></select>
-        <select id="proj-select" title="Proyección"></select>
+        <select id="map-select" title="Mapa" aria-label="Mapa"></select>
+        <select id="proj-select" title="Proyección" aria-label="Proyección"></select>
         <nav id="mode-bar" aria-label="Modo de vista">
           <button data-mode="flags" class="mode active" aria-pressed="true">Banderas</button>
           <button data-mode="area" class="mode" aria-pressed="false">Superficie</button>
@@ -37,6 +55,7 @@
         </nav>
         <input
           id="search"
+          aria-label="Buscar país"
           list="country-list"
           placeholder="Buscar país…"
           autocomplete="off"
@@ -51,7 +70,10 @@
         <button id="btn-png" class="accent" title="Exportar PNG (alta resolución)">PNG</button>
       </div>
       <div class="counter" title="Países con bandera">
-        <span id="count">0</span><span class="total">/&nbsp;<span id="total">0</span></span>
+        <span aria-hidden="true"
+          ><span id="count">0</span><span class="total">/&nbsp;<span id="total">0</span></span></span
+        >
+        <span id="count-live" class="sr-only" aria-live="polite"></span>
       </div>
       <div class="bar-actions">
         <button id="btn-fullscreen" title="Pantalla completa" aria-pressed="false" hidden>
@@ -97,6 +119,7 @@
       <span><b>rueda · pellizco</b> zoom</span>
       <span><b>arrastrar</b> mover</span>
       <span><b>clic dcho</b> exportar bandera</span>
+      <span><b>teclado</b> flechas · intro · + − 0</span>
       <span class="credit"
         >datos: Natural Earth · Banco Mundial (población y superficie) · banderas: flagcdn</span
       >

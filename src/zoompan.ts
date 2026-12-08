@@ -1,4 +1,5 @@
-// Zoom (rueda, centrado en el cursor) y paneo (arrastrar) manipulando el viewBox.
+// Zoom (rueda, centrado en el cursor; pinza; teclado vía zoomBy) y paneo (arrastrar)
+// manipulando el viewBox.
 interface ViewBox {
   x: number;
   y: number;
@@ -22,9 +23,14 @@ export interface ZoomPan {
   reset(): void;
   /** Centra y acerca la vista a un bbox (en unidades del mapa). */
   focus(box: { x: number; y: number; w: number; h: number }): void;
+  /** Zoom por un factor (<1 acerca) con el punto `at` fijo; por defecto, el centro de la vista. */
+  zoomBy(factor: number, at?: { x: number; y: number }): void;
+  /** Si el bbox no cabe entero en el encuadre actual, centra la vista en él sin cambiar el zoom. */
+  reveal(box: { x: number; y: number; w: number; h: number }): void;
 }
 
-export function enableZoomPan(svg: SVGSVGElement): ZoomPan {
+/** `onGesture`: se llama al empezar un paneo o una pinza (no en un clic o toque simple). */
+export function enableZoomPan(svg: SVGSVGElement, onGesture?: () => void): ZoomPan {
   const [x, y, w, h] = (svg.getAttribute('viewBox') ?? '0 0 100 100').split(/\s+/).map(Number);
   const home: ViewBox = { x, y, w, h };
   const vb: ViewBox = { ...home };
@@ -78,6 +84,7 @@ export function enableZoomPan(svg: SVGSVGElement): ZoomPan {
       tracked.clientY = e.clientY;
     }
     if (pointers.size >= 2) {
+      if (!pinch) onGesture?.();
       dragged = true; // el tap que cierra una pinza no debe togglear bandera
       const [a, b] = [...pointers.values()];
       const dist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
@@ -98,6 +105,7 @@ export function enableZoomPan(svg: SVGSVGElement): ZoomPan {
     const dx = e.clientX - start.clientX;
     const dy = e.clientY - start.clientY;
     if (!dragged && Math.hypot(dx, dy) < DRAG_SLOP_PX) return;
+    if (!dragged) onGesture?.();
     dragged = true;
     const rect = svg.getBoundingClientRect();
     vb.x = start.vbX - (dx / rect.width) * vb.w;
@@ -155,6 +163,18 @@ export function enableZoomPan(svg: SVGSVGElement): ZoomPan {
       vb.y = box.y + box.h / 2 - h / 2;
       vb.w = w;
       vb.h = h;
+      apply();
+    },
+    zoomBy: (factor, at = { x: vb.x + vb.w / 2, y: vb.y + vb.h / 2 }) => zoomAt(at, factor),
+    reveal: (box) => {
+      const inside =
+        box.x >= vb.x &&
+        box.y >= vb.y &&
+        box.x + box.w <= vb.x + vb.w &&
+        box.y + box.h <= vb.y + vb.h;
+      if (inside) return;
+      vb.x = box.x + box.w / 2 - vb.w / 2;
+      vb.y = box.y + box.h / 2 - vb.h / 2;
       apply();
     },
   };
