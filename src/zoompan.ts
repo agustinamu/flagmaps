@@ -16,6 +16,11 @@ const FOCUS_MIN_FRAC = 100;
 // pulsar y soltar. Con 4px un clic normal se tomaba por paneo y anulaba el
 // toggle de bandera (solo quedaba el tooltip). 8px separa clic de paneo real.
 const DRAG_SLOP_PX = 8;
+// Rueda: un paso de ratón (120 px, o 3 líneas en Firefox) cambia la escala 1,25×.
+const WHEEL_STEP = 1.25;
+const NOTCH_PX = 120;
+const LINE_PX = 40;
+const PINCH_GAIN = 5;
 // Margen alrededor del mapa en el encuadre completo (unidades del mapa).
 const HOME_PAD = 10;
 
@@ -59,7 +64,14 @@ export function enableZoomPan(svg: SVGSVGElement, onGesture?: () => void): ZoomP
 
   let dragged = false;
 
-  const apply = () => svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+  const apply = () => {
+    // El centro de la vista no sale de lo dibujado: arrastrando no se pierde el mapa.
+    const cx = Math.min(content.x + content.width, Math.max(content.x, vb.x + vb.w / 2));
+    const cy = Math.min(content.y + content.height, Math.max(content.y, vb.y + vb.h / 2));
+    vb.x = cx - vb.w / 2;
+    vb.y = cy - vb.h / 2;
+    svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+  };
 
   apply();
 
@@ -107,7 +119,10 @@ export function enableZoomPan(svg: SVGSVGElement, onGesture?: () => void): ZoomP
     'wheel',
     (e) => {
       e.preventDefault();
-      zoomAt(toSvgPoint(e), e.deltaY > 0 ? 1.25 : 0.8);
+      // Proporcional al giro: un panel táctil emite decenas de eventos pequeños por gesto.
+      // ctrlKey es la pinza del panel, con deltas mucho menores que los del deslizamiento.
+      const px = e.deltaY * (e.deltaMode ? LINE_PX : 1) * (e.ctrlKey ? PINCH_GAIN : 1);
+      zoomAt(toSvgPoint(e), WHEEL_STEP ** (Math.max(-NOTCH_PX, Math.min(NOTCH_PX, px)) / NOTCH_PX));
     },
     { passive: false },
   );
