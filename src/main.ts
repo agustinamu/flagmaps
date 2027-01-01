@@ -119,6 +119,25 @@ async function select(c: CountryEl, restoring = false): Promise<boolean> {
   }
 }
 
+// Pinta las banderas guardadas del mapa recién montado.
+async function restoreFlags(): Promise<void> {
+  const here = ctx;
+  const restored = await Promise.all(
+    [...here.selected].map((iso) => {
+      const c = here.map.countries.get(iso);
+      if (c) return select(c, true);
+      here.selected.delete(iso);
+      return true;
+    }),
+  );
+  const missing = restored.filter((ok) => !ok).length;
+  if (!missing || ctx !== here) return;
+  toast(
+    `${missing} ${missing === 1 ? 'bandera guardada no cargó' : 'banderas guardadas no cargaron'}. Recarga para reintentarlo`,
+    'bad',
+  );
+}
+
 // Guardada pero sin pintar ni cargando: su descarga falló al restaurar el mapa.
 function isMissing(c: CountryEl): boolean {
   const { classList } = c.el;
@@ -321,22 +340,6 @@ async function showMap(def: MapDef, projection: ProjectionDef): Promise<void> {
   setStop(map.svg, (map.countries.get(lastFocusedIso) ?? alphabetical(map)[0])?.el);
 
   totalEl.textContent = String(map.countries.size);
-  const restored = await Promise.all(
-    [...selected].map((iso) => {
-      const c = map.countries.get(iso);
-      if (c) return select(c, true);
-      selected.delete(iso);
-      return true;
-    }),
-  );
-  if (seq !== loadSeq) return; // otro mapa llegó mientras cargaban las banderas de este
-  const missing = restored.filter((ok) => !ok).length;
-  if (missing) {
-    toast(
-      `${missing} ${missing === 1 ? 'bandera guardada no cargó' : 'banderas guardadas no cargaron'}. Recarga para reintentarlo`,
-      'bad',
-    );
-  }
   updateCounter();
 
   datalist.replaceChildren(
@@ -471,6 +474,9 @@ async function showMap(def: MapDef, projection: ProjectionDef): Promise<void> {
     hoveredKey = '';
   });
 
+  // Al final y sin esperarlas: con muchas guardadas tardan (13 s con 236 en un móvil
+  // con red lenta) y hasta ahora el mapa se veía pero no respondía mientras tanto.
+  void restoreFlags();
   await applyMode();
 }
 
