@@ -27,10 +27,15 @@ export function isMetric(v: string): v is Metric {
 let cached: Promise<StatsFile> | undefined;
 
 export function loadStats(): Promise<StatsFile> {
-  cached ??= fetch('data/stats.json').then((r) => {
-    if (!r.ok) throw new Error('No se pudo cargar data/stats.json (ejecuta npm run build:stats)');
-    return r.json() as Promise<StatsFile>;
-  });
+  cached ??= fetch('data/stats.json')
+    .then((r) => {
+      if (!r.ok) throw new Error('No se pudo cargar data/stats.json (ejecuta npm run build:stats)');
+      return r.json() as Promise<StatsFile>;
+    })
+    .catch((err: unknown) => {
+      cached = undefined; // no cachear el fallo: el siguiente intento vuelve a pedirlos
+      throw err;
+    });
   return cached;
 }
 

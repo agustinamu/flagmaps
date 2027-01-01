@@ -385,6 +385,23 @@ body.mode-data #view-bar {
   inset: 0;
 }
 
+/* Carga o error del mapa, en el sitio del mapa. */
+.map-message {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 1rem;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.map-message button {
+  min-height: 2.75rem;
+}
+
 #map-viewport svg {
   width: 100%;
   height: 100%;

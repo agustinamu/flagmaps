@@ -71,7 +71,7 @@ interface Ctx {
   selected: Set<string>;
   zoomPan: ZoomPan;
 }
-let ctx: Ctx;
+let ctx: Ctx; // sin asignar hasta que se monta el primer mapa
 let mode: Mode = 'flags';
 let view: View = 'list';
 let choropleth: Choropleth | undefined;
@@ -225,6 +225,7 @@ function selectFromViews(iso: string): void {
 // Aplica el modo activo al mapa cargado: banderas o choropleth de una métrica
 // (los rellenos de bandera quedan intactos debajo; el CSS de .data-mode manda).
 async function applyMode(): Promise<void> {
+  if (!ctx) return; // aún no hay mapa: showMap aplica el modo al montarlo
   tooltip.hidden = true;
   if (mode === 'flags') {
     ctx.map.svg.classList.remove('data-mode');
@@ -237,7 +238,19 @@ async function applyMode(): Promise<void> {
     compareEl.hidden = true;
     return;
   }
-  stats = await loadStats();
+  const asked = mode;
+  try {
+    stats = await loadStats();
+  } catch (err) {
+    console.error(err);
+    // Sin datos no hay nada que pintar: volver a las banderas, no dejar activo un modo vacío.
+    if (mode === asked) {
+      setMode('flags');
+      toast('No se pudieron cargar los datos. Vuelve a intentarlo', 'bad');
+    }
+    return;
+  }
+  if (mode !== asked) return; // otro modo elegido mientras cargaban
   choropleth = paintChoropleth(ctx.map, stats, mode);
   ctx.map.svg.classList.add('data-mode');
   // En modo datos Enter resalta, no alterna: los países dejan de anunciarse como «pulsado».
@@ -254,6 +267,16 @@ async function applyMode(): Promise<void> {
     compareEl.hidden = false;
     rankingEl.hidden = true;
   }
+}
+
+function setMode(m: Mode): void {
+  mode = m;
+  for (const b of modeBar.querySelectorAll<HTMLElement>('.mode')) {
+    const on = b.dataset.mode === m;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', String(on));
+  }
+  void applyMode();
 }
 
 // Rellena las tres métricas del tooltip y resalta la del modo activo.
@@ -317,10 +340,35 @@ function openFlagMenu(c: CountryEl, clientX: number, clientY: number): void {
 
 let loadSeq = 0;
 
+// Aviso en el hueco del mapa; con `retry`, el error se queda a la vista con su botón.
+function showMapMessage(text: string, retry?: () => void): void {
+  const box = document.createElement('div');
+  box.className = 'map-message';
+  box.setAttribute('role', retry ? 'alert' : 'status');
+  box.append(text);
+  if (retry) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = 'Reintentar';
+    btn.addEventListener('click', retry);
+    box.append(btn);
+  }
+  container.replaceChildren(box);
+}
+
 async function showMap(def: MapDef, projection: ProjectionDef): Promise<void> {
   const seq = ++loadSeq;
-  container.textContent = 'Cargando mapa…';
-  const map = await loadMap(def, projection);
+  showMapMessage('Cargando mapa…');
+  let map: LoadedMap;
+  try {
+    map = await loadMap(def, projection);
+  } catch (err) {
+    console.error(err);
+    if (seq === loadSeq) {
+      showMapMessage('No se pudo cargar el mapa.', () => void showMap(def, projection));
+    }
+    return;
+  }
   // El usuario cambió de mapa mientras este cargaba: no se monta (antes loadMap
   // lo montaba siempre y una carga lenta pisaba el mapa elegido después).
   if (seq !== loadSeq) return;
@@ -535,31 +583,22 @@ function init(): void {
       // Al cambiar de mapa, volver a la proyección por defecto de ese mapa.
       currentProjection = DEFAULT_PROJECTIONS[def.id] ?? { type: 'equalEarth' };
       projSelect.value = currentProjection.type;
-      showMap(def, currentProjection).catch(() =>
-        toast('No se pudo cargar el mapa. Recarga la página.', 'bad'),
-      );
+      void showMap(def, currentProjection);
     }
   });
 
   projSelect.addEventListener('change', () => {
     // Conserva rotate/parallels de la proyección actual (útil si ya eran cónicas).
     currentProjection = { ...currentProjection, type: projSelect.value as ProjectionType };
-    showMap(ctx.def, currentProjection).catch(() =>
-      toast('No se pudo cargar el mapa. Recarga la página.', 'bad'),
-    );
+    // El mapa elegido, no ctx.def: si el último no cargó, ctx sigue siendo el anterior.
+    void showMap(MAPS.find((m) => m.id === mapSelect.value) ?? MAPS[0], currentProjection);
   });
 
   modeBar.addEventListener('click', (e) => {
     const btn = (e.target as Element).closest<HTMLButtonElement>('button[data-mode]');
     if (!btn) return;
     const m = btn.dataset.mode ?? 'flags';
-    mode = isMetric(m) ? m : 'flags';
-    for (const b of modeBar.querySelectorAll('.mode')) {
-      const on = b === btn;
-      b.classList.toggle('active', on);
-      b.setAttribute('aria-pressed', String(on));
-    }
-    applyMode().catch(console.error);
+    setMode(isMetric(m) ? m : 'flags');
   });
 
   viewBar.addEventListener('click', (e) => {
@@ -571,7 +610,7 @@ function init(): void {
       b.classList.toggle('active', on);
       b.setAttribute('aria-pressed', String(on));
     }
-    applyMode().catch(console.error);
+    void applyMode();
   });
 
   // La búsqueda LOCALIZA, no alterna: trae el país a la vista y, en modo banderas,
@@ -686,9 +725,7 @@ function init(): void {
     .then((s) => (stats = s))
     .catch(console.error);
 
-  showMap(initialMap, currentProjection).catch(() =>
-    toast('No se pudo cargar el mapa. Recarga la página.', 'bad'),
-  );
+  void showMap(initialMap, currentProjection);
 }
 
 init();
