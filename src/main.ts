@@ -95,7 +95,9 @@ function persist(): void {
   updateCounter();
 }
 
-async function select(c: CountryEl): Promise<boolean> {
+// `restoring`: la bandera ya estaba guardada. Si no se descarga sigue guardada (se
+// reintenta al recargar o al tocar el país); solo se revierte una recién elegida.
+async function select(c: CountryEl, restoring = false): Promise<boolean> {
   // El mapa y la selección de ESTA llamada: tras el await, ctx puede ser otro mapa.
   const { map, selected } = ctx;
   selected.add(c.iso);
@@ -109,7 +111,7 @@ async function select(c: CountryEl): Promise<boolean> {
     return true;
   } catch (err) {
     // Bandera inaccesible (red caída, SVG ausente): revertir, no dejar estado fantasma.
-    selected.delete(c.iso);
+    if (!restoring) selected.delete(c.iso);
     console.error(err);
     return false;
   } finally {
@@ -117,15 +119,33 @@ async function select(c: CountryEl): Promise<boolean> {
   }
 }
 
+// Guardada pero sin pintar ni cargando: su descarga falló al restaurar el mapa.
+function isMissing(c: CountryEl): boolean {
+  const { classList } = c.el;
+  return !classList.contains('has-flag') && !classList.contains('loading');
+}
+
+// Pone banderas y guarda la selección en el mapa donde se pidió, aunque se cambie de
+// mapa antes de que lleguen: se guarda ya, y los fallos solo se descuentan si se sigue
+// en él (si no, quedan como guardadas pendientes y se reintentan al volver).
+// Devuelve cuántas fallaron.
+async function addFlags(countries: CountryEl[]): Promise<number> {
+  const here = ctx;
+  const loading = countries.map((c) => select(c));
+  saveSelection(here.def.id, here.selected);
+  const results = await Promise.all(loading);
+  if (ctx === here) persist();
+  return results.filter((ok) => !ok).length;
+}
+
 async function toggle(c: CountryEl): Promise<void> {
-  if (ctx.selected.has(c.iso)) {
+  if (ctx.selected.has(c.iso) && !isMissing(c)) {
     ctx.selected.delete(c.iso);
     removeFlag(ctx.map.svg, c);
-  } else {
-    // El clic es la única vía con feedback: select() revierte en silencio si falla.
-    if (!(await select(c))) toast(`No se pudo cargar la bandera de ${c.name}`, 'bad');
+    persist();
+  } else if (await addFlags([c])) {
+    toast(`No se pudo cargar la bandera de ${c.name}`, 'bad');
   }
-  persist();
 }
 
 async function copyFlag(c: CountryEl): Promise<void> {
@@ -301,15 +321,22 @@ async function showMap(def: MapDef, projection: ProjectionDef): Promise<void> {
   setStop(map.svg, (map.countries.get(lastFocusedIso) ?? alphabetical(map)[0])?.el);
 
   totalEl.textContent = String(map.countries.size);
-  await Promise.all(
+  const restored = await Promise.all(
     [...selected].map((iso) => {
       const c = map.countries.get(iso);
-      if (c) return select(c);
+      if (c) return select(c, true);
       selected.delete(iso);
-      return undefined;
+      return true;
     }),
   );
   if (seq !== loadSeq) return; // otro mapa llegó mientras cargaban las banderas de este
+  const missing = restored.filter((ok) => !ok).length;
+  if (missing) {
+    toast(
+      `${missing} ${missing === 1 ? 'bandera guardada no cargó' : 'banderas guardadas no cargaron'}. Recarga para reintentarlo`,
+      'bad',
+    );
+  }
   updateCounter();
 
   datalist.replaceChildren(
@@ -575,24 +602,22 @@ function init(): void {
     // apuntando al país: Tab hasta el mapa cae en él. El toast (role=status) lo anuncia.
     setStop(ctx.map.svg, match.el);
     lastFocusedIso = match.iso;
-    if (ctx.selected.has(match.iso)) {
+    if (ctx.selected.has(match.iso) && !isMissing(match)) {
       toast(`${match.name} ya tiene bandera`);
       return;
     }
-    const ok = await select(match);
-    persist();
-    if (ok) toast(`Bandera de ${match.name} puesta`);
-    else toast(`No se pudo cargar la bandera de ${match.name}`, 'bad');
+    const failed = await addFlags([match]);
+    if (failed) toast(`No se pudo cargar la bandera de ${match.name}`, 'bad');
+    else toast(`Bandera de ${match.name} puesta`);
   });
 
   $('#btn-all').addEventListener('click', async (e) => {
     const btn = e.currentTarget as HTMLButtonElement;
     btn.disabled = true;
     try {
-      const pending = [...ctx.map.countries.values()].filter((c) => !ctx.selected.has(c.iso));
-      const results = await Promise.all(pending.map(select));
-      persist();
-      const failed = results.filter((ok) => !ok).length;
+      const failed = await addFlags(
+        [...ctx.map.countries.values()].filter((c) => !ctx.selected.has(c.iso) || isMissing(c)),
+      );
       if (failed) {
         toast(`${failed} ${failed === 1 ? 'bandera no cargó' : 'banderas no cargaron'}`, 'bad');
       }
