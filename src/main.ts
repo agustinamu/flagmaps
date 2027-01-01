@@ -400,6 +400,9 @@ async function showMap(def: MapDef, projection: ProjectionDef): Promise<void> {
   const selected = loadSelection(def.id);
   let pressTimer = 0;
   let longPressed = false;
+  // País bajo el dedo, resuelto al posarlo (ver countryNear); null si es mar. Sin definir
+  // si el click llega sin dedo (lector de pantalla): entonces vale su propio destino.
+  let touched: CountryEl | null | undefined;
   const zoomPan = enableZoomPan(map.svg, () => {
     // Empieza un paneo o una pinza: el tooltip del toque se quedaría fijo mientras
     // el mapa se mueve debajo, y el dedo ya no está haciendo una pulsación larga.
@@ -436,8 +439,8 @@ async function showMap(def: MapDef, projection: ProjectionDef): Promise<void> {
     if (longPressed) return; // el toque que abrió el menú no pone además la bandera
     // En táctil no hay hover: el tooltip (nombre y datos) solo aparece al tocar.
     const touch = matchMedia('(hover: none)').matches;
-    const hit = countryFromEvent(e);
-    const c = touch ? countryNear(map, hit, e.clientX, e.clientY) : hit;
+    const c = touched === undefined ? countryFromEvent(e) : touched;
+    touched = undefined;
     if (!c) {
       if (touch) tooltip.hidden = true;
       return;
@@ -512,9 +515,11 @@ async function showMap(def: MapDef, projection: ProjectionDef): Promise<void> {
   map.svg.addEventListener('pointerdown', (e) => {
     clearTimeout(pressTimer);
     longPressed = false;
+    touched = undefined;
     if (e.pointerType !== 'touch' || !e.isPrimary) return;
     const { clientX, clientY } = e;
-    const c = countryNear(map, countryFromEvent(e), clientX, clientY);
+    const c = countryNear(map, clientX, clientY);
+    touched = c ?? null;
     if (!c) return;
     pressTimer = window.setTimeout(() => {
       longPressed = true;

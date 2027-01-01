@@ -12,12 +12,15 @@ const TINY_PX = 12;
 const TINY_OVER_LAND_PX = 6;
 const BIG_PX = 40;
 
-export function countryNear(
-  map: LoadedMap,
-  hit: CountryEl | undefined,
-  x: number,
-  y: number,
-): CountryEl | undefined {
+function countryAt(map: LoadedMap, x: number, y: number): CountryEl | undefined {
+  const g = document.elementFromPoint(x, y)?.closest('.country');
+  return g && map.svg.contains(g) ? map.countries.get(g.id) : undefined;
+}
+
+/** (x, y): punto del pointerdown. No sirven ni el target ni el click: Chrome los desvía
+ *  hacia el elemento pulsable que le parece (tocando Malta salía Grecia). */
+export function countryNear(map: LoadedMap, x: number, y: number): CountryEl | undefined {
+  const hit = countryAt(map, x, y);
   const ctm = map.svg.getScreenCTM();
   if (!ctm) return hit;
   const box = (c: CountryEl) => mainCluster(countryClusters(map.svg, c))?.box;
@@ -45,9 +48,7 @@ export function countryNear(
   for (let r = 2; r <= REACH_PX; r += 2) {
     for (let i = 0; i < 16; i++) {
       const a = (i * Math.PI) / 8;
-      const el = document.elementFromPoint(x + r * Math.cos(a), y + r * Math.sin(a));
-      const g = el?.closest('.country');
-      const c = g && map.svg.contains(g) ? map.countries.get(g.id) : undefined;
+      const c = countryAt(map, x + r * Math.cos(a), y + r * Math.sin(a));
       if (c) return c;
     }
   }
