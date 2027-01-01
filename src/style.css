@@ -449,8 +449,8 @@ body.mode-data #view-bar {
 /* País enfocado con el teclado: trazo grueso en sus piezas, no outline en el <g>,
    cuya bbox es un rectángulo que abarca todos sus territorios (Francia + Guayana:
    375×301 px). El tooltip al enfocar (main.ts) refuerza la pista en siluetas diminutas. */
-.country:focus-visible {
-  outline: none;
+.country:focus {
+  outline: none; /* también sin :focus-visible: Chrome dibuja el rectángulo al tocar o hacer clic */
 }
 
 .country:focus-visible path {
@@ -749,6 +749,9 @@ svg.data-mode .country:hover {
 /* ── Tooltip ────────────────────────────────────────────────────────── */
 #tooltip {
   position: fixed;
+  /* Ancho propio, no el que quede a la derecha de su posición anterior (se medía encogido). */
+  width: max-content;
+  max-width: calc(100vw - 1rem);
   pointer-events: none;
   background: rgba(30, 41, 37, 0.92);
   border: 1px solid var(--line);

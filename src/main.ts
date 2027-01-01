@@ -247,8 +247,10 @@ function positionTooltip(clientX: number, clientY: number): void {
   let y = clientY + pad;
   if (x + tooltip.offsetWidth > innerWidth) x = clientX - pad - tooltip.offsetWidth;
   if (y + tooltip.offsetHeight > innerHeight) y = clientY - pad - tooltip.offsetHeight;
-  tooltip.style.left = `${x}px`;
-  tooltip.style.top = `${y}px`;
+  // En el móvil puede no caber a ningún lado del punto: pegado al borde, nunca fuera.
+  const edge = 8;
+  tooltip.style.left = `${Math.max(edge, Math.min(x, innerWidth - tooltip.offsetWidth - edge))}px`;
+  tooltip.style.top = `${Math.max(edge, y)}px`;
 }
 
 // Tooltip del país enfocado con el teclado, junto al centro de su masa principal
