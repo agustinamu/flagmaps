@@ -48,25 +48,34 @@ export function clearChoropleth(map: LoadedMap): void {
   for (const c of map.countries.values()) c.el.style.fill = '';
 }
 
-export function renderLegend(
-  el: HTMLElement,
-  metric: Metric,
-  ch: Choropleth,
-  stats: StatsFile,
-): void {
-  const sorted = [...ch.values.values()].filter((v) => v > 0).sort((a, b) => a - b);
-  const min = sorted[0];
-  const median = sorted[Math.floor(sorted.length / 2)];
-  const max = sorted[sorted.length - 1];
-  el.replaceChildren();
+/** Contenido de la leyenda: lo comparten la de la página y la del export. */
+export interface LegendInfo {
+  title: string;
+  ramp: readonly string[];
+  labels: string[]; // mínimo, mediana y máximo
+  note: string;
+}
 
+export function legendInfo(metric: Metric, ch: Choropleth, stats: StatsFile): LegendInfo {
+  const sorted = [...ch.values.values()].filter((v) => v > 0).sort((a, b) => a - b);
+  const median = sorted[Math.floor(sorted.length / 2)];
+  const rows = [...ch.values.keys()].map((iso) => stats.countries[iso]);
+  return {
+    title: METRICS[metric].name,
+    ramp: RAMP,
+    labels: [sorted[0], median, sorted[sorted.length - 1]].map((v) => formatCompact(metric, v)),
+    note: `cada color reúne un séptimo de los países · ${sourceLabel(metric, rows)}`,
+  };
+}
+
+export function renderLegend(el: HTMLElement, info: LegendInfo): void {
   const title = document.createElement('div');
   title.className = 'legend-title';
-  title.textContent = METRICS[metric].name;
+  title.textContent = info.title;
 
   const bar = document.createElement('div');
   bar.className = 'legend-bar';
-  for (const color of RAMP) {
+  for (const color of info.ramp) {
     const swatch = document.createElement('span');
     swatch.style.background = color;
     bar.appendChild(swatch);
@@ -74,19 +83,16 @@ export function renderLegend(
 
   const labels = document.createElement('div');
   labels.className = 'legend-labels';
-  for (const v of [min, median, max]) {
+  for (const text of info.labels) {
     const span = document.createElement('span');
-    span.textContent = formatCompact(metric, v);
+    span.textContent = text;
     labels.appendChild(span);
   }
 
   const note = document.createElement('div');
   note.className = 'legend-source';
-  note.textContent = `cada color reúne un séptimo de los países · ${sourceLabel(
-    metric,
-    [...ch.values.keys()].map((iso) => stats.countries[iso]),
-  )}`;
+  note.textContent = info.note;
 
-  el.append(title, bar, labels, note);
+  el.replaceChildren(title, bar, labels, note);
   el.hidden = false;
 }

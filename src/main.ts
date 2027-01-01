@@ -28,7 +28,14 @@ import {
   type Metric,
   type StatsFile,
 } from './stats';
-import { paintChoropleth, clearChoropleth, renderLegend, type Choropleth } from './choropleth';
+import {
+  paintChoropleth,
+  clearChoropleth,
+  legendInfo,
+  renderLegend,
+  type Choropleth,
+  type LegendInfo,
+} from './choropleth';
 import { renderRanking, highlightRanking } from './ranking';
 import { renderCompare, highlightCompare } from './compare';
 import { copyFlagPng, downloadFlagSvg } from './flagexport';
@@ -257,7 +264,7 @@ async function applyMode(): Promise<void> {
   // En modo datos Enter resalta, no alterna: los países dejan de anunciarse como «pulsado».
   for (const c of ctx.map.countries.values()) syncPressed(ctx.map.svg, c);
   document.body.classList.add('mode-data');
-  renderLegend(legend, mode, choropleth, stats);
+  renderLegend(legend, legendInfo(mode, choropleth, stats));
   if (view === 'list') {
     rankingTitle.textContent = METRICS[mode].name;
     renderRanking(rankingList, ctx.map, mode, choropleth, selectFromViews);
@@ -700,9 +707,17 @@ function init(): void {
   });
 
   $('#btn-reset-view').addEventListener('click', () => ctx.zoomPan.reset());
-  $('#btn-svg').addEventListener('click', () => exportSVG(ctx.map.svg, ctx.def.id));
+  // En los modos de datos, el fichero lleva su leyenda: fuera de la página no se entiende sin ella.
+  const exportLegend = (): LegendInfo | undefined => {
+    if (mode === 'flags' || !choropleth || !stats) return undefined;
+    const info = legendInfo(mode, choropleth, stats);
+    return { ...info, title: `${info.title} · ${ctx.def.name}` };
+  };
+  $('#btn-svg').addEventListener('click', () =>
+    exportSVG(ctx.map.svg, ctx.def.id, exportLegend()),
+  );
   $('#btn-png').addEventListener('click', () =>
-    void exportPNG(ctx.map.svg, ctx.def.id).catch(() => toast('No se pudo exportar PNG', 'bad')),
+    void exportPNG(ctx.map.svg, ctx.def.id, exportLegend()).catch(() => toast('No se pudo exportar PNG', 'bad')),
   );
 
   // Cabecera plegable (solo en táctil estrecho o de poca altura, ver style.css). Tocar el mapa los cierra sin pintar bandera.

@@ -2,12 +2,51 @@
 // SVG vectorial (ideal para imprimir a cualquier tamaño) y PNG en alta resolución.
 // Paleta propia, al margen del tema oscuro de la página: es para papel blanco. En
 // modo datos viaja la rampa del choropleth tal cual; también se lee sobre blanco.
+import type { LegendInfo } from './choropleth';
+
 const PRINT_LAND = '#e9e5dc';
 const PRINT_BORDER = '#8b8578';
 const PRINT_OCEAN = '#ffffff';
+const PRINT_INK = '#2a3732';
 const PNG_SCALE = 5;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+// Franja que se añade bajo el mapa para la leyenda (unidades del mapa).
+const LEGEND_H = 64;
 
-function printClone(svg: SVGSVGElement): SVGSVGElement {
+function el(name: string, attrs: Record<string, string | number>, text = ''): SVGElement {
+  const node = document.createElementNS(SVG_NS, name);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+  node.textContent = text;
+  return node;
+}
+
+// Título y fuente a la izquierda; rampa con mínimo, mediana y máximo a la derecha.
+function printLegend(info: LegendInfo, w: number, y: number): SVGElement {
+  const g = el('g', { 'font-family': 'Archivo, Arial, sans-serif', fill: PRINT_INK });
+  const pad = 20;
+  const rampW = 300;
+  const x = w - pad - rampW;
+  g.append(
+    el('text', { x: pad, y: y + 24, 'font-size': 18, 'font-weight': 700 }, info.title),
+    el('text', { x: pad, y: y + 44, 'font-size': 9.5 }, info.note),
+  );
+  const step = rampW / info.ramp.length;
+  info.ramp.forEach((color, i) =>
+    g.append(el('rect', { x: x + i * step, y: y + 12, width: step, height: 12, fill: color })),
+  );
+  ['start', 'middle', 'end'].forEach((anchor, i) =>
+    g.append(
+      el(
+        'text',
+        { x: x + (i * rampW) / 2, y: y + 40, 'font-size': 11, 'text-anchor': anchor },
+        info.labels[i],
+      ),
+    ),
+  );
+  return g;
+}
+
+function printClone(svg: SVGSVGElement, legend?: LegendInfo): SVGSVGElement {
   const clone = svg.cloneNode(true) as SVGSVGElement;
 
   // Encuadre completo original, sin el zoom/pan actual.
@@ -47,12 +86,12 @@ function printClone(svg: SVGSVGElement): SVGSVGElement {
     el.setAttribute('stroke-width', '0.3');
   }
   clone.querySelector('.sphere')?.setAttribute('fill', PRINT_OCEAN);
-  const ns = 'http://www.w3.org/2000/svg';
-  const bg = document.createElementNS(ns, 'rect');
-  bg.setAttribute('width', '100%');
-  bg.setAttribute('height', '100%');
-  bg.setAttribute('fill', PRINT_OCEAN);
-  clone.prepend(bg);
+  clone.prepend(el('rect', { width: '100%', height: '100%', fill: PRINT_OCEAN }));
+  if (legend) {
+    clone.setAttribute('viewBox', `0 0 ${w} ${h + LEGEND_H}`);
+    clone.setAttribute('height', String(h + LEGEND_H));
+    clone.append(printLegend(legend, w, h));
+  }
   return clone;
 }
 
@@ -71,13 +110,17 @@ function serialize(svg: SVGSVGElement): string {
   return `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(svg)}`;
 }
 
-export function exportSVG(svg: SVGSVGElement, name: string): void {
-  const text = serialize(printClone(svg));
+export function exportSVG(svg: SVGSVGElement, name: string, legend?: LegendInfo): void {
+  const text = serialize(printClone(svg, legend));
   download(new Blob([text], { type: 'image/svg+xml' }), `flagmap-${name}.svg`);
 }
 
-export async function exportPNG(svg: SVGSVGElement, name: string): Promise<void> {
-  const clone = printClone(svg);
+export async function exportPNG(
+  svg: SVGSVGElement,
+  name: string,
+  legend?: LegendInfo,
+): Promise<void> {
+  const clone = printClone(svg, legend);
   const w = Number(clone.getAttribute('width'));
   const h = Number(clone.getAttribute('height'));
 
