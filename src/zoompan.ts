@@ -16,6 +16,8 @@ const FOCUS_MIN_FRAC = 100;
 // pulsar y soltar. Con 4px un clic normal se tomaba por paneo y anulaba el
 // toggle de bandera (solo quedaba el tooltip). 8px separa clic de paneo real.
 const DRAG_SLOP_PX = 8;
+// Margen alrededor del mapa en el encuadre completo (unidades del mapa).
+const HOME_PAD = 10;
 
 export interface ZoomPan {
   /** true si el último gesto fue un arrastre: el click posterior debe ignorarse. */
@@ -29,15 +31,58 @@ export interface ZoomPan {
   reveal(box: { x: number; y: number; w: number; h: number }): void;
 }
 
-/** `onGesture`: se llama al empezar un paneo o una pinza (no en un clic o toque simple). */
+/** Requiere el <svg> ya montado (mide lo dibujado y su hueco).
+ *  `onGesture`: se llama al empezar un paneo o una pinza (no en un clic o toque simple). */
 export function enableZoomPan(svg: SVGSVGElement, onGesture?: () => void): ZoomPan {
-  const [x, y, w, h] = (svg.getAttribute('viewBox') ?? '0 0 100 100').split(/\s+/).map(Number);
-  const home: ViewBox = { x, y, w, h };
+  // Encuadre completo: lo dibujado, con la forma del hueco en pantalla. Con el lienzo fijo
+  // de 960×540, Europa ocupaba 200 de los 390 px de un móvil. Además toSvgPoint cuenta con
+  // que el viewBox tenga la proporción del elemento (si no, la pinza se desvía).
+  const content = svg.getBBox();
+  const size = () => {
+    const r = svg.getBoundingClientRect();
+    return { w: r.width || 1, h: r.height || 1 };
+  };
+  const fitHome = (px: { w: number; h: number }): ViewBox => {
+    const aspect = px.w / px.h;
+    const w = Math.max(content.width + 2 * HOME_PAD, (content.height + 2 * HOME_PAD) * aspect);
+    const h = w / aspect;
+    return {
+      x: content.x + content.width / 2 - w / 2,
+      y: content.y + content.height / 2 - h / 2,
+      w,
+      h,
+    };
+  };
+  let px = size();
+  const home = fitHome(px);
   const vb: ViewBox = { ...home };
 
   let dragged = false;
 
   const apply = () => svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+
+  apply();
+
+  // Giro de pantalla, lista que aparece, controles que se pliegan: rehacer el encuadre
+  // completo; con zoom, conservar el centro y la escala.
+  new ResizeObserver((_, observer) => {
+    if (!svg.isConnected) return observer.disconnect(); // ya hay otro mapa
+    const now = size();
+    if (now.w === px.w && now.h === px.h) return;
+    const atHome = vb.w >= home.w;
+    const center = { x: vb.x + vb.w / 2, y: vb.y + vb.h / 2 };
+    const unitsPerPx = vb.w / px.w;
+    px = now;
+    Object.assign(home, fitHome(px));
+    if (atHome) Object.assign(vb, home);
+    else {
+      vb.w = Math.min(home.w, unitsPerPx * px.w);
+      vb.h = vb.w * (px.h / px.w);
+      vb.x = center.x - vb.w / 2;
+      vb.y = center.y - vb.h / 2;
+    }
+    apply();
+  }).observe(svg);
 
   const toSvgPoint = (e: { clientX: number; clientY: number }) => {
     const rect = svg.getBoundingClientRect();

@@ -373,6 +373,8 @@ async function showMap(def: MapDef, projection: ProjectionDef): Promise<void> {
   // lo montaba siempre y una carga lenta pisaba el mapa elegido después).
   if (seq !== loadSeq) return;
   container.replaceChildren(map.svg);
+  // Lienzo original, para exportar; el encuadre en pantalla lo ajusta enableZoomPan.
+  map.svg.dataset.homeViewbox = map.svg.getAttribute('viewBox') ?? '';
   const selected = loadSelection(def.id);
   let pressTimer = 0;
   let longPressed = false;
@@ -383,7 +385,6 @@ async function showMap(def: MapDef, projection: ProjectionDef): Promise<void> {
     clearTimeout(pressTimer);
   });
   ctx = { def, map, selected, zoomPan };
-  map.svg.dataset.homeViewbox = map.svg.getAttribute('viewBox') ?? '';
   // Roving tabindex: una sola parada de tabulación para los 236 países.
   setStop(map.svg, (map.countries.get(lastFocusedIso) ?? alphabetical(map)[0])?.el);
 
@@ -684,8 +685,7 @@ function init(): void {
     void exportPNG(ctx.map.svg, ctx.def.id).catch(() => toast('No se pudo exportar PNG', 'bad')),
   );
 
-  // Cabecera plegable (solo visible en táctil de poca altura, ver style.css): los
-  // controles se abren sobre el mapa. Tocar el mapa los cierra sin pintar bandera.
+  // Cabecera plegable (solo en táctil estrecho o de poca altura, ver style.css). Tocar el mapa los cierra sin pintar bandera.
   const menuBtn = $('#btn-menu');
   const setMenu = (open: boolean) => {
     document.body.classList.toggle('menu-open', open);

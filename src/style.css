@@ -908,6 +908,15 @@ svg.data-mode .country:hover {
   }
 }
 
+/* Hasta 320 px: a 0.3rem la barra aún mide 322 px. */
+@media (max-width: 345px) {
+  #mode-bar .mode {
+    padding: 0.45rem 0.2rem;
+    font-size: 0.68rem;
+    letter-spacing: 0;
+  }
+}
+
 /* ── Cabecera plegable ──────────────────────────────────────────────── */
 /* Táctil de poca altura (tablet apaisada, 1035×557 con la barra de Chrome; móvil
    apaisado): aun compactos, los controles ocupaban 3 filas (135 px de 557). La barra
@@ -945,7 +954,94 @@ svg.data-mode .country:hover {
   color: var(--bg);
 }
 
-@media (max-height: 720px) and (pointer: coarse) {
+/* Móvil en vertical: quedan a la vista lo que más se usa (modos, búsqueda o forma de
+   comparar, y recentrar) y el resto se despliega con ☰. Antes, 263 px de 844. */
+@media (max-width: 560px) and (pointer: coarse) {
+  #topbar {
+    gap: 0.5rem 0.75rem;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+
+  .brand {
+    margin-right: auto;
+  }
+
+  .brand h1 {
+    font-size: clamp(0.95rem, 4.8vw, 1.45rem);
+  }
+
+  .brand .sub,
+  #btn-fullscreen,
+  .controls .sep {
+    display: none;
+  }
+
+  .counter {
+    min-width: 0;
+    font-size: 1.2rem;
+  }
+
+  .bar-actions {
+    display: flex;
+  }
+
+  .controls {
+    order: 1; /* bajo la marca, el contador y ☰ */
+    width: 100%;
+    margin: 0;
+  }
+
+  body:not(.menu-open) .controls > :is(select, #btn-all, #btn-clear, #btn-svg, #btn-png) {
+    display: none;
+  }
+
+  #map-select,
+  #proj-select,
+  #search,
+  #mode-bar,
+  #view-bar {
+    flex: 1;
+    min-width: 0;
+  }
+
+  #mode-bar {
+    flex-basis: 100%;
+  }
+
+  #search {
+    flex-basis: calc(100% - 3.25rem); /* solo ⌖ a su lado (2.75rem + hueco) */
+  }
+
+  #mode-bar .mode,
+  #view-bar .view {
+    flex: 1 0 auto;
+  }
+
+  body.menu-open .controls > button:not(#btn-reset-view) {
+    flex: 1;
+  }
+}
+
+/* Dedo: 44 px de alto donde los controles se pliegan y hay sitio. */
+@media (pointer: coarse) and ((max-width: 560px) or (max-height: 720px)) {
+  #controls :is(button, select, input),
+  .bar-actions button {
+    min-height: 2.75rem;
+  }
+
+  #mode-bar .mode,
+  #view-bar .view {
+    min-height: calc(2.75rem - 2px);
+  }
+
+  .bar-actions button,
+  #btn-reset-view {
+    min-width: 2.75rem;
+  }
+}
+
+@media (min-width: 560.02px) and (max-height: 720px) and (pointer: coarse) {
   #topbar {
     position: relative; /* ancla del panel de controles */
     flex-wrap: nowrap;
