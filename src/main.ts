@@ -34,6 +34,7 @@ import { renderCompare, highlightCompare } from './compare';
 import { copyFlagPng, downloadFlagSvg } from './flagexport';
 import { showContextMenu, toast } from './menu';
 import { setStop } from './roving';
+import { countryNear } from './pick';
 import { alphabetical, countryCenter, neighbour } from './mapnav';
 
 const $ = <T extends HTMLElement>(sel: string): T => {
@@ -412,9 +413,10 @@ async function showMap(def: MapDef, projection: ProjectionDef): Promise<void> {
   map.svg.addEventListener('click', (e) => {
     if (ctx.zoomPan.wasDragged()) return;
     if (longPressed) return; // el toque que abrió el menú no pone además la bandera
-    const c = countryFromEvent(e);
     // En táctil no hay hover: el tooltip (nombre y datos) solo aparece al tocar.
     const touch = matchMedia('(hover: none)').matches;
+    const hit = countryFromEvent(e);
+    const c = touch ? countryNear(map, hit, e.clientX, e.clientY) : hit;
     if (!c) {
       if (touch) tooltip.hidden = true;
       return;
@@ -490,9 +492,9 @@ async function showMap(def: MapDef, projection: ProjectionDef): Promise<void> {
     clearTimeout(pressTimer);
     longPressed = false;
     if (e.pointerType !== 'touch' || !e.isPrimary) return;
-    const c = countryFromEvent(e);
-    if (!c) return;
     const { clientX, clientY } = e;
+    const c = countryNear(map, countryFromEvent(e), clientX, clientY);
+    if (!c) return;
     pressTimer = window.setTimeout(() => {
       longPressed = true;
       tooltip.hidden = true;
