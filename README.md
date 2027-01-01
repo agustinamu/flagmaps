@@ -42,9 +42,11 @@ Añadir un mapa = una entrada en `data/maps.config.json` + `npm run build:maps`.
 - `choropleth.ts` — coloreado por métrica (7 clases por cuantiles) + leyenda.
 - `ranking.ts` — lista de países ordenada por la métrica activa (clic = localizar).
 - `compare.ts` — tira horizontal de siluetas escaladas por √valor (comparación visual).
-- `zoompan.ts` — zoom con rueda, paneo y foco a un bbox; trazos non-scaling-stroke.
-- `exporter.ts` — export SVG/PNG en versión clara para impresión.
-- `state.ts` — persistencia de la selección en localStorage.
+- `zoompan.ts` — zoom con rueda y pinza, paneo y foco a un bbox; encuadra el mapa a la forma
+  de la pantalla y no deja perderlo al arrastrar.
+- `pick.ts` — en táctil, país más cercano al toque.
+- `exporter.ts` — export SVG/PNG en versión clara para impresión; los modos de datos llevan leyenda.
+- `state.ts` — persistencia en localStorage de la selección y de la última vista.
 - `main.ts` — orquestación de la UI y los modos de vista.
 
 ## Notas
