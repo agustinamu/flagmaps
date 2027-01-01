@@ -7,7 +7,7 @@
 // El color se aplica al <g> del país; en modo datos el CSS fuerza a las piezas
 // a heredarlo, de modo que los rellenos de bandera quedan intactos debajo.
 import type { LoadedMap } from './geo';
-import { METRICS, formatCompact, type Metric, type StatsFile } from './stats';
+import { METRICS, formatCompact, sourceLabel, type Metric, type StatsFile } from './stats';
 
 const RAMP = ['#3b4234', '#565a3c', '#737244', '#918a4c', '#b0a255', '#d1bb62', '#f2d675'];
 
@@ -62,7 +62,7 @@ export function renderLegend(
 
   const title = document.createElement('div');
   title.className = 'legend-title';
-  title.textContent = `${METRICS[metric].name} · 7 clases por cuantiles`;
+  title.textContent = METRICS[metric].name;
 
   const bar = document.createElement('div');
   bar.className = 'legend-bar';
@@ -80,10 +80,13 @@ export function renderLegend(
     labels.appendChild(span);
   }
 
-  const source = document.createElement('div');
-  source.className = 'legend-source';
-  source.textContent = `fuente: ${stats.meta.sources} · ${stats.meta.updated.slice(0, 4)}`;
+  const note = document.createElement('div');
+  note.className = 'legend-source';
+  note.textContent = `cada color reúne un séptimo de los países · ${sourceLabel(
+    metric,
+    [...ch.values.keys()].map((iso) => stats.countries[iso]),
+  )}`;
 
-  el.append(title, bar, labels, source);
+  el.append(title, bar, labels, note);
   el.hidden = false;
 }

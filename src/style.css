@@ -518,7 +518,7 @@ svg.data-mode .country:hover {
 }
 
 .legend-title {
-  font-size: 0.62rem;
+  font-size: 0.68rem;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -539,7 +539,7 @@ svg.data-mode .country:hover {
 .legend-labels {
   display: flex;
   justify-content: space-between;
-  font-size: 0.62rem;
+  font-size: 0.68rem;
   color: var(--text);
   font-variant-numeric: tabular-nums;
   margin-top: 0.3rem;
@@ -744,6 +744,29 @@ svg.data-mode .country:hover {
     min-height: 0;
   }
 
+  /* La leyenda, bajo el mapa: encima tapaba Sudamérica y el sur de África. */
+  #map-container {
+    display: flex;
+    flex-direction: column;
+  }
+
+  #map-viewport {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+  }
+
+  #legend:not([hidden]) {
+    position: static;
+    width: auto;
+    border-width: 1px 0 0;
+    padding: 0.5rem 1rem;
+  }
+
+  .legend-title {
+    display: none; /* lo dicen el modo activo y el título de la lista, justo debajo */
+  }
+
   #ranking {
     width: auto;
     max-height: 45%;
@@ -874,10 +897,18 @@ svg.data-mode .country:hover {
 }
 
 /* Táctil: las pistas son de ratón (clic dcho, rueda) y, partidas en dos líneas,
-   doblaban el alto del pie. Queda la vuelta y el crédito, en una línea. */
+   doblaban el alto del pie. Quedan la vuelta, los dos gestos que no se adivinan y el crédito. */
+.touch-help {
+  display: none;
+}
+
 @media (pointer: coarse) {
-  #statusbar > span:not(.credit) {
+  #statusbar > span:not(.credit, .touch-help) {
     display: none;
+  }
+
+  body:not(.mode-data) .touch-help {
+    display: inline;
   }
 }
 
@@ -895,6 +926,10 @@ svg.data-mode .country:hover {
     flex-wrap: wrap;
     gap: 0.2rem 1rem;
     padding: 0.4rem 1rem;
+  }
+
+  #statusbar .credit {
+    margin-left: 0;
   }
 }
 
@@ -1033,6 +1068,16 @@ svg.data-mode .country:hover {
   #mode-bar .mode,
   #view-bar .view {
     min-height: calc(2.75rem - 2px);
+  }
+
+  /* Sin ratón no hay title que explique que estos dos botones descargan. */
+  #btn-svg::before,
+  #btn-png::before {
+    content: '↓ ';
+  }
+
+  #controls > button {
+    padding-inline: 0.5rem;
   }
 
   .bar-actions button,

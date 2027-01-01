@@ -41,15 +41,38 @@ export function loadStats(): Promise<StatsFile> {
 
 const whole = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 });
 const decimal = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
-const compact = new Intl.NumberFormat('es-ES', { notation: 'compact', maximumFractionDigits: 1 });
+// useGrouping explícito: sin él, «1463,9 M» (el español compacto no separa los miles de cuatro cifras).
+const compact = new Intl.NumberFormat('es-ES', {
+  notation: 'compact',
+  maximumFractionDigits: 1,
+  useGrouping: true,
+});
+
+// Groenlandia tiene 0,03 hab/km²: redondeado a «0» parecería deshabitada.
+const tooSmall = (v: number): string | undefined => (v > 0 && v < 0.05 ? '<0,1' : undefined);
 
 export function formatValue(metric: Metric, v: number): string {
-  const num = metric === 'density' && v < 100 ? decimal.format(v) : whole.format(v);
+  const num =
+    tooSmall(v) ?? (metric === 'density' && v < 100 ? decimal.format(v) : whole.format(v));
   return `${num} ${METRICS[metric].unit}`;
 }
 
 export function formatCompact(metric: Metric, v: number): string {
-  return `${compact.format(v)} ${METRICS[metric].unit}`;
+  return `${tooSmall(v) ?? compact.format(v)} ${METRICS[metric].unit}`;
+}
+
+/** Fuente de los datos de estos países, con el año del dato (no el de su descarga). */
+export function sourceLabel(metric: Metric, rows: CountryStats[]): string {
+  const years = rows
+    .flatMap((s) =>
+      metric === 'area' ? [s.areaYear] : metric === 'pop' ? [s.popYear] : [s.areaYear, s.popYear],
+    )
+    .filter((y) => y !== null);
+  const min = Math.min(...years);
+  const max = Math.max(...years);
+  const parts = years.length ? [`Banco Mundial ${min === max ? min : `${min}–${max}`}`] : [];
+  if (rows.some((s) => !s.popYear || !s.areaYear)) parts.push('Natural Earth donde falta');
+  return `fuente: ${parts.join(' · ')}`;
 }
 
 /** Año del dato para la métrica ("2025") o su origen si no es del BM. */
