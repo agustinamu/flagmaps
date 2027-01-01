@@ -21,7 +21,7 @@ export const METRICS: Record<Metric, { name: string; unit: string; value: (s: Co
 };
 
 export function isMetric(v: string): v is Metric {
-  return v in METRICS;
+  return Object.hasOwn(METRICS, v);
 }
 
 let cached: Promise<StatsFile> | undefined;

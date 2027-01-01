@@ -16,7 +16,7 @@ import {
   mainCluster,
   syncPressed,
 } from './flags';
-import { loadSelection, saveSelection } from './state';
+import { loadSelection, loadView, saveSelection, saveView } from './state';
 import { enableZoomPan, type ZoomPan } from './zoompan';
 import { exportPNG, exportSVG } from './exporter';
 import {
@@ -268,6 +268,20 @@ async function applyMode(): Promise<void> {
     compareEl.hidden = false;
     rankingEl.hidden = true;
   }
+}
+
+function rememberView(): void {
+  saveView({ map: mapSelect.value, projection: projSelect.value, mode, view });
+}
+
+function setView(v: View): void {
+  view = v;
+  for (const b of viewBar.querySelectorAll<HTMLElement>('.view')) {
+    const on = b.dataset.view === v;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', String(on));
+  }
+  void applyMode();
 }
 
 function setMode(m: Mode): void {
@@ -553,10 +567,16 @@ function init(): void {
     }),
   );
 
-  // Establecer proyección inicial desde el mapa seleccionado
-  const initialMap = MAPS[0];
+  // Se retoma la última vista; lo que ya no exista cae en el valor por defecto.
+  const saved = loadView();
+  const initialMap = MAPS.find((m) => m.id === saved.map) ?? MAPS[0];
+  mapSelect.value = initialMap.id;
   currentProjection = DEFAULT_PROJECTIONS[initialMap.id] ?? { type: 'equalEarth' };
+  const savedType = allProjTypes.find((t) => t === saved.projection);
+  if (savedType) currentProjection = { ...currentProjection, type: savedType };
   projSelect.value = currentProjection.type;
+  setView(saved.view === 'strip' ? 'strip' : 'list');
+  setMode(saved.mode && isMetric(saved.mode) ? saved.mode : 'flags');
 
   // Foco de los países. Los listeners van en el contenedor (HTML) y no en el <svg>:
   // Blink hace enfocable, y parada de Tab, a un elemento SVG con listeners de foco.
@@ -586,6 +606,7 @@ function init(): void {
       // Al cambiar de mapa, volver a la proyección por defecto de ese mapa.
       currentProjection = DEFAULT_PROJECTIONS[def.id] ?? { type: 'equalEarth' };
       projSelect.value = currentProjection.type;
+      rememberView();
       void showMap(def, currentProjection);
     }
   });
@@ -593,6 +614,7 @@ function init(): void {
   projSelect.addEventListener('change', () => {
     // Conserva rotate/parallels de la proyección actual (útil si ya eran cónicas).
     currentProjection = { ...currentProjection, type: projSelect.value as ProjectionType };
+    rememberView();
     // El mapa elegido, no ctx.def: si el último no cargó, ctx sigue siendo el anterior.
     void showMap(MAPS.find((m) => m.id === mapSelect.value) ?? MAPS[0], currentProjection);
   });
@@ -602,18 +624,14 @@ function init(): void {
     if (!btn) return;
     const m = btn.dataset.mode ?? 'flags';
     setMode(isMetric(m) ? m : 'flags');
+    rememberView();
   });
 
   viewBar.addEventListener('click', (e) => {
     const btn = (e.target as Element).closest<HTMLButtonElement>('button[data-view]');
     if (!btn) return;
-    view = btn.dataset.view === 'strip' ? 'strip' : 'list';
-    for (const b of viewBar.querySelectorAll('.view')) {
-      const on = b === btn;
-      b.classList.toggle('active', on);
-      b.setAttribute('aria-pressed', String(on));
-    }
-    void applyMode();
+    setView(btn.dataset.view === 'strip' ? 'strip' : 'list');
+    rememberView();
   });
 
   // La búsqueda LOCALIZA, no alterna: trae el país a la vista y, en modo banderas,
